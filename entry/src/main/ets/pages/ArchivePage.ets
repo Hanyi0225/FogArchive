@@ -3,8 +3,10 @@ import { common } from '@kit.AbilityKit';
 import { GameStore } from '../domain/GameStore';
 import { StoryEngine } from '../domain/StoryEngine';
 import { SaveRepository } from '../data/SaveRepository';
+import { RdbSavePort } from '../data/RdbSavePort';
 import { PrefsStore } from '../data/PrefsStore';
-import { LoadResult, SlotInfo } from '../model/Models';
+import { SaveGuard, GuardResult } from '../domain/SaveGuard';
+import { SlotInfo } from '../model/Models';
 
 @Entry
 @Component
@@ -98,7 +100,12 @@ struct ArchivePage {
   }
 
   async writeSlot(slotId: number): Promise<void> {
-    await SaveRepository.save(slotId, GameStore.snapshot());
+    const port: RdbSavePort = new RdbSavePort();
+    const ok: boolean = await SaveGuard.write(port, slotId, GameStore.snapshot());
+    if (!ok) {
+      this.tip = '档位 ' + slotId + ' 写入失败';
+      return;
+    }
     const ctx = getContext(this) as common.UIAbilityContext;
     await PrefsStore.setLastSlot(ctx, slotId);
     this.tip = '已写入档位 ' + slotId;
@@ -106,19 +113,16 @@ struct ArchivePage {
   }
 
   async readSlot(slotId: number): Promise<void> {
-    const result: LoadResult = await SaveRepository.load(slotId);
-    if (result.damaged) {
-      this.tip = '存档损坏：' + result.message + '，已按空档处理';
+    const port: RdbSavePort = new RdbSavePort();
+    const guarded: GuardResult = await SaveGuard.readOrBlank(port, slotId);
+    if (!guarded.ok) {
+      this.tip = guarded.message;
       return;
     }
-    if (result.snapshot.visited.length === 0) {
-      this.tip = '档位 ' + slotId + ' 为空';
-      return;
-    }
-    GameStore.restore(result.snapshot);
+    GameStore.restore(guarded.snapshot);
     const ctx = getContext(this) as common.UIAbilityContext;
     await PrefsStore.setLastSlot(ctx, slotId);
-    this.tip = '已从档位 ' + slotId + ' 恢复';
+    this.tip = guarded.message;
     router.replaceUrl({ url: 'pages/StoryPage' });
   }
 

@@ -18,7 +18,7 @@
 | 2 个由不同条件触发的结局 | E1《迟到的合影》/ E2《封楼的回声》，由 `DeductionService.judge` 计算 |
 | 线索板、关键状态提示、阶段进度 | ClueBoardPage、节点缺项提示、首页与叙事页的阶段/进度条 |
 | 存档与重开、杀进程恢复 | RDB 三档位（1 号自动档 + 2 个手动档），Preferences 记录上次档位 |
-| 业务数据建模、Preferences/RDB、单元测试 | Models / SaveRepository / PrefsStore / `entry/src/test` 8 条用例 |
+| 业务数据建模、Preferences/RDB、单元测试 | Models / SaveRepository / PrefsStore / `entry/src/test` 11 条用例（含 3 条存档打桩） |
 
 ## 三、目录结构
 
@@ -37,14 +37,16 @@ FogArchive/
     │   │   ├── model/Models.ets                线索、节点、存档快照、结果对象
     │   │   ├── data/StoryData.ets              6 线索 / 12 节点 / 2 结局 / 3 嫌疑人
     │   │   ├── data/SaveRepository.ets         RDB 存档读写与损坏档处理
+    │   │   ├── data/RdbSavePort.ets            SavePort 端口的 RDB 实现（存档页经它读写）
     │   │   ├── data/PrefsStore.ets             Preferences 偏好
     │   │   ├── domain/StoryEngine.ets          节点可进入判定与提示
     │   │   ├── domain/ClueService.ets          线索幂等收集
     │   │   ├── domain/DeductionService.ets     结局判定与门槛校验
+    │   │   ├── domain/SaveGuard.ets            SavePort 端口与存档守卫（损坏回退、写入失败兜底）
     │   │   ├── domain/GameStore.ets            AppStorage 全局状态与节点执行
     │   │   └── pages/                          Index / Story / ClueBoard / Deduction / Archive / Ending
     │   └── resources/base/                    字符串、颜色、页面清单、图标
-    └── src/test/                              本地单元测试（8 条）
+    └── src/test/                              本地单元测试（11 条，含 3 条打桩）
 ```
 
 ## 四、开发环境
@@ -68,7 +70,7 @@ FogArchive/
 
 - 在 DevEco Studio 中右键 `entry/src/test` → Run，或在工程根目录执行
   `node <DevEco>/tools/hvigor/bin/hvigorw.js --mode module -p product=default -p module=entry@default test --no-daemon`。
-- 8 条用例与覆盖类型：
+- 11 条用例与覆盖类型：
   1. `normal_shouldEnterConditionNode`：正常，C1+C3 → N08 可进入
   2. `boundary_deduceNeedFourClues`：边界，3 条不可进入、4 条恰好可进入
   3. `exception_damagedSnapshot`：异常，损坏 JSON 与版本不符均回退空档
@@ -77,7 +79,11 @@ FogArchive/
   6. `boundary_canDeduceThreshold`：边界，推理台门槛为 4 条线索且需 artificial，缺一不可
   7. `normal_judgeReasonListsGaps`：正常，结局理由分别列出线索缺口、指认不符与推论缺失
   8. `normal_blankSnapshotRoundTrip`：正常，空快照序列化后可无损恢复，不判为损坏档
-- 实测结果：8 条用例在 DevEco Studio 右键 Run 后全部通过（共 8 个测试，16 毫秒）；覆盖率报告行覆盖率 27.4%、函数覆盖率 27.4%，未覆盖部分主要为页面层与 RDB 读写分支。
+  9. `normal_mockPortRoundTrip`：正常（打桩），`FakeSavePort` 内存表写入档位 2 后读回，线索与场景一致
+  10. `exception_mockDamagedFallback`：异常（打桩），桩对象返回损坏档时回退空档并提示“已按空档处理”
+  11. `exception_mockSaveFailure`：异常（打桩），桩对象写入抛异常时守卫返回 false，调用方不崩溃
+- Mock 打桩设计：存档的真实实现依赖 RDB，本地单元测试环境无数据库，因此把存档读写抽象成 `SavePort` 端口。生产环境由 `RdbSavePort` 接 `SaveRepository`，测试时用内存桩对象 `FakeSavePort` 替换，桩内以 `damagedNext`、`saveShouldThrow` 两个开关模拟“读到损坏档”和“写入抛异常”，专门验证 `SaveGuard` 的失败回退分支。
+- 实测结果：11 条用例通过 `hvigor test` 任务执行，结果 BUILD SUCCESSFUL（20 秒 174 毫秒），`test_result.txt` 汇总为 Tests run: 11, Failure: 0, Pass: 11；覆盖率报告行覆盖率 29.91%、函数覆盖率 29.85%、分支覆盖率 22.09%，未覆盖部分主要为页面层、系统接口调用与 RDB 异常分支。
 
 ## 七、提交记录（与报告表 4.1 对应）
 
@@ -108,6 +114,8 @@ FogArchive/
 | 存档页三档位 | `docs/screenshots/06-archive.png` |
 | 系统架构图 | `docs/screenshots/07-architecture.png` |
 | 模块业务流程图 | `docs/screenshots/08-flow.png` |
+| 11 条用例运行结果 | `docs/screenshots/10-test-result.png` |
+| 覆盖率报告（网页版） | `docs/screenshots/11-coverage.png` |
 
 ## 九、演示录屏
 
@@ -119,4 +127,4 @@ FogArchive/
 
 - 剧情为静态配置，不接在线服务；音效与插图未接入，界面为纯 ArkUI 排版。
 - 指认对象为固定三人，未做自由文本输入。
-- 本地单元测试覆盖领域层纯函数，RDB 读写需在设备上手动验证（见运行方法第 5 步）。
+- 本地单元测试覆盖领域层纯函数，并以 SavePort 端口打桩覆盖存档失败回退；真实 RDB 读写与设备级恢复仍需在模拟器/真机手动验证（见运行方法第 5 步）。
