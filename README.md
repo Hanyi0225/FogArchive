@@ -101,6 +101,7 @@ FogArchive/
 | 1eb0ef3 | docs: 回填提交记录哈希 1a1261f |
 | 4df4aeb | docs: 补充演示录屏 demo.mp4 并更新 README 录屏说明 |
 | 6d761a0 | feat(test): 新增 SavePort 存档端口与 3 条打桩用例，存档页改走 SaveGuard，同步 README 与需求说明书 |
+| f894574 | docs: 回填提交记录哈希 6d761a0 |
 
 ## 八、运行截图
 
