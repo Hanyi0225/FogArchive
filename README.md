@@ -98,6 +98,9 @@ FogArchive/
 | 7e2ee78 | feat(test): 补充推理门槛、结局理由与空快照往返用例，README 增补 E2 截图与辅助脚本说明 |
 | 595abed | docs: 回填提交记录哈希 |
 | 1a1261f | docs: 补充软件需求说明书，更新 README 覆盖率口径、提交记录与录屏说明 |
+| 1eb0ef3 | docs: 回填提交记录哈希 1a1261f |
+| 4df4aeb | docs: 补充演示录屏 demo.mp4 并更新 README 录屏说明 |
+| 6d761a0 | feat(test): 新增 SavePort 存档端口与 3 条打桩用例，存档页改走 SaveGuard，同步 README 与需求说明书 |
 
 ## 八、运行截图
 
